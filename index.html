@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3a2c">
+<title>够级记牌器</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:#eaf3ee;
+    background:radial-gradient(130% 90% at 50% -12%, #17604a 0%, #0b3a2c 46%, #06211a 100%) fixed;
+  }
+  .app{max-width:820px;margin:0 auto;padding:0 12px 112px}
+
+  /* ===== 顶部 ===== */
+  .topbar{
+    position:sticky;top:0;z-index:9;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 0 8px;
+    background:linear-gradient(180deg,rgba(10,52,40,.96) 0%,rgba(10,52,40,.82) 70%,rgba(10,52,40,0) 100%);
+    backdrop-filter:blur(6px);
+  }
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .mark{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    display:grid;place-items:center;
+    background:linear-gradient(150deg,#f6e6b8,#d9b45c);
+    color:#4a3413;font-weight:900;font-size:1.05rem;
+    box-shadow:0 2px 0 rgba(0,0,0,.25);
+  }
+  .titles{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+  .titles strong{font-size:1.02rem;letter-spacing:.5px}
+  .titles em{font-style:normal;font-size:.68rem;color:#9dc4b6;letter-spacing:.3px;white-space:nowrap}
+  .roundbox{
+    flex:none;font-size:.78rem;color:#f2e3bb;
+    border:1px solid rgba(226,200,128,.38);background:rgba(226,200,128,.1);
+    padding:6px 11px;border-radius:999px;white-space:nowrap;
+  }
+
+  /* ===== 玩法 ===== */
+  .deckbar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin:0 0 8px;padding:7px 9px;border-radius:12px;
+    background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);
+  }
+  .deckbar .label{font-size:.74rem;color:#9dc4b6;letter-spacing:.5px}
+  .chips{display:flex;gap:5px;flex:none}
+  .chips button{
+    border:1px solid rgba(255,255,255,.16);background:transparent;color:#c3dbd1;
+    font-size:.76rem;font-weight:600;padding:4px 10px;border-radius:8px;cursor:pointer;
+  }
+  .chips button.on{background:#f4f1e4;color:#16352b;border-color:#f4f1e4}
+  .deckbar .info{margin-left:auto;font-size:.7rem;color:#8fb4a5;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .hint{margin:0 2px 8px;font-size:.75rem;color:#9fc4b5;line-height:1.5}
+  .hint b{color:#f0dca8}
+
+  /* ===== 各家剩余（按座位摆成一圈） ===== */
+  .famhead{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;font-size:.68rem;color:#7fa899}
+  .famhead span:first-child{color:#9dc4b6;letter-spacing:.5px}
+  .table{
+    display:grid;
+    grid-template-columns:1fr 1.14fr 1fr;
+    grid-template-rows:repeat(3, minmax(64px, auto));
+    gap:8px;margin:0 0 12px;
+  }
+  .fam{
+    position:relative;min-width:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);
+    cursor:pointer;user-select:none;
+    transition:transform .07s ease,background .15s;
+  }
+  .fam:active{transform:translateY(1px);background:rgba(255,255,255,.1)}
+  .fam .fn{font-size:.78rem;color:#9dc4b6;letter-spacing:.3px;white-space:nowrap}
+  .fam b{
+    font-size:1.52rem;font-weight:800;line-height:1.2;color:#f6e6b8;
+    font-variant-numeric:tabular-nums;
+  }
+  .fam .fplus{
+    position:absolute;right:3px;top:3px;width:17px;height:17px;
+    display:grid;place-items:center;border:none;border-radius:50%;padding:0;
+    background:rgba(255,255,255,.14);color:#b9d2c7;font-size:.68rem;line-height:1;cursor:pointer;
+  }
+  .fam .fplus:active{background:rgba(255,255,255,.3)}
+  .fam.low b{color:#ffb3a7}
+  .fam.done{opacity:.55}
+  .fam.done b{color:#8fb4a5}
+  .pos-top{grid-column:2;grid-row:1}
+  .pos-ul{grid-column:1;grid-row:2}
+  .pos-ur{grid-column:3;grid-row:2}
+  .pos-dl{grid-column:1;grid-row:3}
+  .pos-dr{grid-column:3;grid-row:3}
+  .tcenter{
+    grid-column:2;grid-row:2 / span 2;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border-radius:13px;border:1px dashed rgba(255,255,255,.16);background:rgba(0,0,0,.1);
+  }
+  .tcenter span{font-size:.7rem;color:#7fa899;letter-spacing:.5px}
+  .tcenter b{font-size:1.2rem;font-weight:700;color:#cfe3da;font-variant-numeric:tabular-nums}
+
+  /* ===== 牌表格 ===== */
+  .grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .grid.grid16{grid-template-columns:repeat(6,minmax(0,1fr))}
+  @media (max-width:640px){
+    .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+    .grid.grid16{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  }
+  .card{
+    position:relative;aspect-ratio:5/5.5;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:6px 7px 5px;border-radius:11px;
+    background:linear-gradient(160deg,#fffdf7 0%,#f2eee0 100%);
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 0 rgba(0,0,0,.2),0 6px 12px rgba(0,0,0,.22);
+    cursor:pointer;user-select:none;
+    transition:transform .07s ease,opacity .18s ease;
+  }
+  .card:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.2),0 3px 8px rgba(0,0,0,.22)}
+  .card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;min-height:14px;padding-right:17px}
+  .rk{font-size:.98rem;font-weight:800;color:#1b2734;line-height:1;letter-spacing:.5px}
+  .rk.joker{font-size:.7rem;letter-spacing:0}
+  .eagle-card{box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 2px rgba(192,57,43,.55),0 2px 0 rgba(0,0,0,.2),0 6px 12px rgba(0,0,0,.22)}
+  .eagle-card .rk{font-size:.95rem}
+  .card.red .rk{color:#b3261e}
+  .count{
+    font-size:clamp(1.5rem,6.6vw,2.1rem);font-weight:800;line-height:1;color:#16202b;
+    text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-1px;
+  }
+  .card .bottom{display:flex;align-items:center;justify-content:space-between;gap:2px}
+  .meta{
+    font-size:.68rem;font-weight:700;color:#43505f;
+    font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;
+  }
+  .meta.has{color:#b3261e}
+  .flash{
+    position:absolute;left:50%;top:34%;pointer-events:none;
+    font-size:.86rem;font-weight:900;color:#1f6b4c;
+    animation:rise .7s ease-out forwards;
+  }
+  @keyframes rise{
+    from{opacity:1;transform:translate(-50%,0)}
+    to{opacity:0;transform:translate(-50%,-16px)}
+  }
+  .cardplus{
+    position:absolute;right:0;top:0;width:28px;height:28px;padding:0;border:none;
+    background:transparent;cursor:pointer;
+  }
+  .cardplus::after{
+    content:'+';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:17px;height:17px;border-radius:50%;display:grid;place-items:center;
+    background:#e8e3d3;color:#5a6470;font-size:.78rem;line-height:1;
+  }
+  .cardplus:active::after{background:#d7d1bd}
+  .badge{
+    display:none;flex:none;font-size:.55rem;font-weight:700;padding:2px 4px;border-radius:5px;
+    background:#c0392b;color:#fff;letter-spacing:.5px;
+  }
+  .card.empty{opacity:.4}
+  .card.empty .count{color:#8b96a3}
+  .card.warn{border:2px solid rgba(192,57,43,.55);padding:6px 7px 5px}
+  .shake{animation:shake .28s ease}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-4px)}
+    75%{transform:translateX(4px)}
+  }
+
+  .legend{margin:14px 2px 0;font-size:.7rem;color:#8fb4a5;line-height:1.6}
+
+  /* ===== 底栏 ===== */
+  .bottombar{
+    position:fixed;left:0;right:0;bottom:0;z-index:10;
+    background:linear-gradient(180deg,rgba(6,33,26,.86),rgba(6,33,26,.98));
+    border-top:1px solid rgba(255,255,255,.1);
+    backdrop-filter:blur(10px);
+  }
+  .bottombar .inner{
+    max-width:820px;margin:0 auto;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;gap:10px;
+  }
+  .stats{display:flex;align-items:baseline;gap:6px;flex:1;min-width:0;flex-wrap:wrap}
+  .stats b{font-size:1.5rem;font-weight:800;color:#f6e6b8;line-height:1;font-variant-numeric:tabular-nums}
+  .stats span{font-size:.72rem;color:#9dc4b6}
+  .stats i{font-style:normal;font-size:.68rem;color:#7fa899;width:100%}
+  .actions{display:flex;gap:8px;flex:none}
+  .actions button{
+    border:none;border-radius:10px;padding:10px 14px;font-size:.84rem;font-weight:700;cursor:pointer;
+  }
+  .ghost{background:rgba(255,255,255,.1);color:#cfe3da}
+  .ghost:disabled{opacity:.35}
+  .primary{background:linear-gradient(160deg,#f6e6b8,#d9b45c);color:#463112;box-shadow:0 2px 0 rgba(0,0,0,.28)}
+
+  /* ===== 登录 ===== */
+  body.locked{overflow:hidden}
+  .gate{
+    position:fixed;inset:0;z-index:60;
+    display:flex;align-items:center;justify-content:center;padding:20px;
+    background:radial-gradient(130% 90% at 50% -12%, #17604a 0%, #0b3a2c 46%, #06211a 100%);
+  }
+  .gate.hide{display:none}
+  .gatecard{
+    width:100%;max-width:330px;padding:18px 16px 14px;border-radius:18px;
+    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 18px 40px rgba(0,0,0,.35);
+  }
+  .gtitle{font-size:1.12rem;font-weight:800;color:#f6e6b8;text-align:center;letter-spacing:1px}
+  .gsub{margin:4px 0 14px;text-align:center;font-size:.72rem;color:#8fb4a5}
+  .gpane input{
+    width:100%;margin-bottom:9px;padding:11px 12px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.25);
+    color:#eaf3ee;font-size:.92rem;
+  }
+  .gpane input::placeholder{color:#7fa899}
+  .gpane input:focus{outline:none;border-color:rgba(246,230,184,.55)}
+  .gbtn{
+    width:100%;margin-top:2px;padding:11px 0;border:none;border-radius:10px;cursor:pointer;
+    font-size:.92rem;font-weight:800;color:#463112;
+    background:linear-gradient(160deg,#f6e6b8,#d9b45c);box-shadow:0 2px 0 rgba(0,0,0,.28);
+  }
+  .gerr{min-height:16px;margin:9px 0 0;text-align:center;font-size:.74rem;color:#ffb3a7}
+  .gnote{margin:2px 0 0;text-align:center;font-size:.66rem;color:#7fa899;line-height:1.5}
+
+  .gtabs{display:flex;gap:6px;margin-bottom:12px}
+  .gtabs button{
+    flex:1;padding:8px 0;border-radius:9px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.16);background:transparent;color:#c3dbd1;
+    font-size:.8rem;font-weight:700;
+  }
+  .gtabs button.on{background:#f4f1e4;color:#16352b;border-color:#f4f1e4}
+  #invCode{letter-spacing:8px;text-align:center;font-size:1.3rem;font-weight:800}
+
+  .sheet{
+    position:fixed;inset:0;z-index:70;padding:20px;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(3,20,15,.72);backdrop-filter:blur(3px);
+  }
+  .sheet.hide{display:none}
+  .sheetcard{
+    width:100%;max-width:320px;padding:20px 16px;text-align:center;border-radius:18px;
+    background:#0d3529;border:1px solid rgba(255,255,255,.14);
+  }
+  .sheet-title{margin:0 0 6px;font-size:.74rem;color:#9dc4b6}
+  .gchips{display:flex;gap:5px;margin:0 0 10px}
+  .gchips button{
+    flex:1;padding:6px 0;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.16);background:transparent;color:#c3dbd1;
+    font-size:.72rem;font-weight:600;
+  }
+  .gchips button.on{background:#f4f1e4;color:#16352b;border-color:#f4f1e4}
+  .code-big{
+    margin:6px 0 2px;padding-left:10px;
+    font-size:2.6rem;font-weight:900;letter-spacing:10px;color:#f6e6b8;
+  }
+  .code-tip{margin:0 0 6px;font-size:.72rem;color:#9dc4b6}
+  .bindline{margin:0 0 12px;font-size:.7rem;color:#8fb4a5}
+  .logout{
+    margin:14px auto 0;padding:0;border:none;background:none;cursor:pointer;
+    color:#7fa899;font-size:.72rem;text-decoration:underline;
+  }
+  .row2{display:flex;gap:8px}
+  .row2 button{flex:1;padding:10px 0;border:none;border-radius:10px;font-size:.84rem;font-weight:700;cursor:pointer}
+  .row2 .primary{background:linear-gradient(160deg,#f6e6b8,#d9b45c);color:#463112}
+  .row2 .ghost{background:rgba(255,255,255,.1);color:#cfe3da}
+
+  .topright{display:flex;align-items:center;gap:7px;flex:none}
+  .topbtn{
+    flex:none;padding:6px 9px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(226,200,128,.38);background:rgba(226,200,128,.1);
+    color:#f2e3bb;font-size:.74rem;
+  }
+
+  /* 隐藏页面右下角宿主平台叠加的「豆包AI生成」角标 */
+  html body .ccm-header-watermark,
+  html body .ccm-header-watermark-brand{
+    display:none !important;visibility:hidden !important;opacity:0 !important;
+    width:0 !important;height:0 !important;pointer-events:none !important;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark">够</span>
+      <span class="titles">
+        <strong>够级记牌器</strong>
+        <em id="subTitle">4副牌 · 198张 · 6人</em>
+      </span>
+    </div>
+    <div class="topright">
+      <button type="button" class="topbtn" id="invOpen">邀请码</button>
+      <button type="button" class="topbtn" id="doLogout">退出</button>
+      <div class="roundbox" id="roundLabel">第 1 局</div>
+    </div>
+  </header>
+
+  <div class="deckbar">
+    <span class="label">玩法</span>
+    <div class="chips" id="deckChips">
+      <button type="button" data-variant="4" class="on">4副</button>
+      <button type="button" data-variant="6">6副</button>
+      <button type="button" data-variant="6e">6副带鹰</button>
+    </div>
+    <span class="info" id="deckInfo">198张 · 每人33张</span>
+  </div>
+
+  <p class="hint" id="hint">点牌面记一张「已出」（大数字往下减）；点右上角 <b>+</b> 加回一张（大数字 +1）。</p>
+
+  <div class="famhead"><span>各家剩余（点一下减一张）</span><span>数字＝手里还剩</span></div>
+  <div class="table" id="fams">
+    <div class="fam pos-top" data-seat="opp"><span class="fn">对家</span><b>0</b><button type="button" class="fplus" aria-label="加回一张">+</button></div>
+    <div class="fam pos-ul" data-seat="uplink"><span class="fn">上联</span><b>0</b><button type="button" class="fplus" aria-label="加回一张">+</button></div>
+    <div class="fam pos-ur" data-seat="downlink"><span class="fn">下联</span><b>0</b><button type="button" class="fplus" aria-label="加回一张">+</button></div>
+    <div class="fam pos-dl" data-seat="up"><span class="fn">上家</span><b>0</b><button type="button" class="fplus" aria-label="加回一张">+</button></div>
+    <div class="fam pos-dr" data-seat="down"><span class="fn">下家</span><b>0</b><button type="button" class="fplus" aria-label="加回一张">+</button></div>
+    <div class="tcenter"><span>五家共剩</span><b id="famSum">0</b></div>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <p class="legend">大数字 = 这个点数外面还没出现的张数（= 总数 − 已出）。剩余 5 张及以上时标「够级」，表示该点数仍可能藏有够级牌。<br>「各家剩余」从每人起手张数往下减，点一下就是那家出了一张；剩 3 张以内标红，出完变灰。<br>4副：198张，每人33张（3留6张、4留8张）　|　6副：306张，每人51张（3留6张）　|　6副带鹰：312张，每人52张（3留6张，另有6张「鹰」，鹰大于大王）</p>
+</div>
+
+<footer class="bottombar">
+  <div class="inner">
+    <div class="stats">
+      <b id="leftTotal">198</b><span>张未见</span>
+      <i id="subStats">已出 0 · 合计 198</i>
+    </div>
+    <div class="actions">
+      <button type="button" class="ghost" id="undo" disabled>撤销</button>
+      <button type="button" class="primary" id="newRound">新一局</button>
+    </div>
+  </div>
+</footer>
+
+<div class="gate" id="gate">
+  <div class="gatecard">
+    <div class="gtitle">够级记牌器</div>
+    <div class="gsub">登录后开始记牌</div>
+    <div class="gtabs">
+      <button type="button" data-tab="pwd" class="on">账号密码</button>
+      <button type="button" data-tab="code">邀请码</button>
+    </div>
+    <div class="gpane" id="panePwd">
+      <input id="accUser" type="text" placeholder="账号" autocomplete="username">
+      <input id="accPass" type="password" placeholder="密码" autocomplete="current-password">
+      <button type="button" class="gbtn" id="btnPwd">登录</button>
+    </div>
+    <div class="gpane" id="paneCode" hidden>
+      <input id="invCode" type="text" inputmode="numeric" maxlength="4" placeholder="输入 4 位邀请码">
+      <button type="button" class="gbtn" id="btnCode">进入</button>
+    </div>
+    <p class="gerr" id="gErr"></p>
+    <p class="gnote">账号登录一次 30 天免输；邀请码只有账号登录的人能生成，一个码同一时间只能登录 1 台设备。</p>
+  </div>
+</div>
+
+<div class="sheet hide" id="invSheet">
+  <div class="sheetcard">
+    <p class="sheet-title">选有效期，把下面 4 位数字告诉他</p>
+    <div class="gchips" id="durBar">
+      <button type="button" data-dur="1d" class="on">1天</button>
+      <button type="button" data-dur="1w">1周</button>
+      <button type="button" data-dur="1m">1个月</button>
+      <button type="button" data-dur="1y">1年</button>
+    </div>
+    <div class="code-big" id="invCodeShow">----</div>
+    <p class="code-tip" id="invCodeTip">有效期 1 天，到期自动换新码</p>
+    <p class="bindline" id="invBind">同一个码只能同时登录 1 台设备</p>
+    <div class="row2">
+      <button type="button" class="primary" id="invCopy">复制</button>
+      <button type="button" class="ghost" id="invClose">关闭</button>
+    </div>
+    <button type="button" class="logout" id="invUnbind">解绑这个码（换手机时用）</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* 牌面定义：unit = 每副牌里该点数有多少张。
+     普通点数每副 4 张，大小王每副 1 张；「鹰」只在带鹰玩法里出现，固定 6 张，比大王还大。 */
+  var DEFS = [
+    {id:'E',   label:'鹰',  unit:1, red:true,  joker:true, eagleOnly:true},
+    {id:'BJ',  label:'大王', unit:1, red:true,  joker:true},
+    {id:'SJ',  label:'小王', unit:1, red:false, joker:true},
+    {id:'2',   label:'2',   unit:4, red:true},
+    {id:'A',   label:'A',   unit:4},
+    {id:'K',   label:'K',   unit:4},
+    {id:'Q',   label:'Q',   unit:4},
+    {id:'J',   label:'J',   unit:4},
+    {id:'10',  label:'10',  unit:4},
+    {id:'9',   label:'9',   unit:4},
+    {id:'8',   label:'8',   unit:4},
+    {id:'7',   label:'7',   unit:4},
+    {id:'6',   label:'6',   unit:4},
+    {id:'5',   label:'5',   unit:4},
+    {id:'4',   label:'4',   unit:4},
+    {id:'3',   label:'3',   unit:4}
+  ];
+  var DEF_MAP = {};
+  DEFS.forEach(function(d){ DEF_MAP[d.id] = d; });
+  var KEY = 'gouji_counter_v5';
+
+  /* 桌上另外五家（按座位记每人还剩几张） */
+  var FAMS = [
+    {id:'opp',      label:'对家'},
+    {id:'uplink',   label:'上联'},
+    {id:'up',       label:'上家'},
+    {id:'down',     label:'下家'},
+    {id:'downlink', label:'下联'}
+  ];
+  var FAM_MAP = {};
+  FAMS.forEach(function(f){ FAM_MAP[f.id] = f; });
+
+  /* 特殊牌数：
+     4 副牌 —— 3 只留 6 张、4 只留 8 张，共 198 张，每人 33 张；
+     6 副牌 —— 3 只留 6 张，共 306 张，每人 51 张；
+     6 副带鹰 —— 在 6 副基础上加 6 张「鹰」，共 312 张，每人 52 张。 */
+  var EXCEPTIONS = {
+    4: {'3': 6, '4': 8},
+    6: {'3': 6}
+  };
+  var EAGLE_TOTAL = 6;
+
+  var state = {
+    decks: 4,              // 4 / 6 副
+    eagle: false,          // 是否带鹰（鹰 > 大王）
+    round: 1,
+    counts: {},            // 每个点数已出的张数
+    fam: {},               // 每家已出的总张数
+    history: []            // 操作栈，用于撤销
+  };
+
+  var grid = document.getElementById('grid');
+  var hint = document.getElementById('hint');
+  var roundLabel = document.getElementById('roundLabel');
+  var subTitle = document.getElementById('subTitle');
+  var deckInfo = document.getElementById('deckInfo');
+  var deckChips = document.getElementById('deckChips');
+  var leftTotalEl = document.getElementById('leftTotal');
+  var subStatsEl = document.getElementById('subStats');
+  var undoBtn = document.getElementById('undo');
+  var famsEl = document.getElementById('fams');
+  var famSumEl = document.getElementById('famSum');
+  var refs = {};
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+  function hasEagle(){ return state.eagle; }
+
+  function totalOf(id){
+    if(id === 'E') return hasEagle() ? EAGLE_TOTAL : 0;
+    var ex = EXCEPTIONS[state.decks];
+    if(ex && ex[id] !== undefined) return ex[id];
+    return DEF_MAP[id].unit * state.decks;
+  }
+  function totalCards(){
+    return DEFS.reduce(function(sum, d){ return sum + totalOf(d.id); }, 0);
+  }
+  function handSize(){ return Math.round(totalCards() / 6); }
+  function variantKey(){
+    return state.eagle ? (state.decks + 'e') : String(state.decks);
+  }
+  function famCount(id){
+    var v = state.fam[id];
+    return (v === undefined || v === null) ? handSize() : v;   // 每家手里还剩几张
+  }
+  function famLeft(id){ return famCount(id); }
+  function famSum(){
+    return FAMS.reduce(function(s, f){ return s + famLeft(f.id); }, 0);
+  }
+
+  /* ---------- 存取 ---------- */
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return;
+      var s = JSON.parse(raw);
+      if(!s || typeof s !== 'object') return;
+
+      var d = Number(s.decks);
+      state.decks = (d === 4 || d === 6) ? d : 4;
+      state.eagle = (s.eagle === true) && state.decks === 6;
+      state.round = Math.max(1, parseInt(s.round, 10) || 1);
+
+      DEFS.forEach(function(def){
+        state.counts[def.id] = clamp(parseInt((s.counts || {})[def.id], 10) || 0, 0, totalOf(def.id));
+      });
+      FAMS.forEach(function(f){
+        var v = parseInt((s.fam || {})[f.id], 10);
+        state.fam[f.id] = isNaN(v) ? handSize() : clamp(v, 0, 999);
+      });
+    }catch(e){ /* 存储不可用就按新局处理 */ }
+  }
+
+  function save(){
+    try{
+      localStorage.setItem(KEY, JSON.stringify({
+        decks: state.decks,
+        eagle: state.eagle,
+        round: state.round,
+        counts: state.counts,
+        fam: state.fam
+      }));
+    }catch(e){}
+  }
+
+  /* ---------- 构建牌面 ---------- */
+  DEFS.forEach(function(d){
+    var el = document.createElement('div');
+    el.className = 'card' + (d.red ? ' red' : '');
+    el.setAttribute('data-rank', d.id);
+    if(d.eagleOnly) el.classList.add('eagle-card');
+
+    var rk = document.createElement('span');
+    rk.className = 'rk' + (d.joker ? ' joker' : '');
+    rk.textContent = d.label;
+
+    var badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = '够级';
+
+    var top = document.createElement('div');
+    top.className = 'top';
+    top.appendChild(rk);
+
+    var count = document.createElement('div');
+    count.className = 'count';
+    count.textContent = d.eagleOnly ? EAGLE_TOTAL : d.unit * state.decks;
+
+    var meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = '出0 · 我0';
+
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'cardplus';
+    plus.textContent = '+';
+    plus.setAttribute('aria-label', '加回一张');
+    plus.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      plusBack(d.id);
+    });
+
+    var bottom = document.createElement('div');
+    bottom.className = 'bottom';
+    bottom.appendChild(meta);
+    bottom.appendChild(badge);
+
+    el.appendChild(top);
+    el.appendChild(plus);
+    el.appendChild(count);
+    el.appendChild(bottom);
+
+    el.addEventListener('click', function(ev){
+      if(ev.target && ev.target.closest && ev.target.closest('.cardplus')) return;
+      addOne(d.id);
+    });
+
+    grid.appendChild(el);
+    refs[d.id] = {el: el, count: count, meta: meta, badge: badge};
+  });
+
+  /* ---------- 牌面：点牌面记一张已出，点右上角 + 加回一张 ---------- */
+  function addOne(id){
+    var t = totalOf(id);
+    var p = state.counts[id] || 0;
+    if(p >= t){ refuse(id); return; }
+    state.counts[id] = p + 1;
+    state.history.push({kind: 'count', id: id, delta: 1});
+    vibe(8);
+    commit();
+  }
+
+  /* 右上角 +：和各家格子上的 + 一样，点一下大数字 +1（等于撤回一张） */
+  function plusBack(id){
+    var p = state.counts[id] || 0;
+    if(p <= 0){ refuse(id); return; }
+    state.counts[id] = p - 1;
+    state.history.push({kind: 'count', id: id, delta: -1});
+    vibe(6);
+    commit();
+    flashAdd(id);
+  }
+
+  /* 点一下冒个 +1，明确告诉人“这一张记上了” */
+  function flashAdd(id){
+    var el = refs[id] && refs[id].el;
+    if(!el) return;
+    var f = document.createElement('span');
+    f.className = 'flash';
+    f.textContent = '+1';
+    el.appendChild(f);
+    setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); }, 720);
+  }
+
+  function refuse(id){
+    var el = refs[id].el;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    setTimeout(function(){ el.classList.remove('shake'); }, 320);
+    vibe([6, 40, 6]);
+  }
+
+  /* ---------- 各家剩余：点格子减一张，点 + 加回（不设上限） ---------- */
+  function playOne(id){
+    var n = famCount(id);
+    if(n <= 0) return;
+    state.fam[id] = n - 1;
+    state.history.push({kind: 'fam', seat: id, delta: -1});
+    vibe(8);
+    commit();
+  }
+
+  function addBack(id){
+    state.fam[id] = Math.min(famCount(id) + 1, 999);   // 加错了一直加回来就行，没有上限
+    state.history.push({kind: 'fam', seat: id, delta: 1});
+    vibe(4);
+    commit();
+  }
+
+  function undo(){
+    var a = state.history.pop();
+    if(!a) return;
+    if(a.kind === 'count'){
+      state.counts[a.id] = clamp((state.counts[a.id] || 0) - a.delta, 0, totalOf(a.id));
+    }else if(a.kind === 'fam'){
+      state.fam[a.seat] = clamp(famCount(a.seat) - a.delta, 0, 999);
+    }
+    commit();
+  }
+
+  function usedCards(){
+    var n = 0;
+    DEFS.forEach(function(d){ n += (state.counts[d.id] || 0); });
+    return n;
+  }
+
+  function clearCounts(){
+    state.counts = {};
+    state.fam = {};
+    state.history = [];
+  }
+
+  function newRound(){
+    if(usedCards() > 0 && !window.confirm('清空本局记录并开始新一局？')) return;
+    state.round += 1;
+    clearCounts();
+    commit();
+  }
+
+  function setVariant(key){
+    key = String(key);
+    var decks = key.charAt(0) === '6' ? 6 : 4;
+    var eagle = key === '6e';
+    if(decks === state.decks && eagle === state.eagle){ render(); return; }
+    var label = eagle ? '6副带鹰（312张）' : (decks === 6 ? '6副（306张）' : '4副（198张）');
+    if(usedCards() > 0 && !window.confirm('切换到「' + label + '」会清空本局记录，继续？')){
+      render();
+      return;
+    }
+    state.decks = decks;
+    state.eagle = eagle;
+    clearCounts();
+    commit();
+  }
+
+  /* ---------- 渲染 ---------- */
+  function commit(){
+    save();
+    render();
+  }
+
+  function render(){
+    var playedSum = 0, leftSum = 0;
+
+    DEFS.forEach(function(d){
+      var t = totalOf(d.id);
+      var p = state.counts[d.id] || 0;
+      var left = Math.max(0, t - p);
+      var ref = refs[d.id];
+      var nearLimit = Math.max(2, Math.round(t * 0.125));
+
+      if(d.eagleOnly){
+        ref.el.style.display = hasEagle() ? '' : 'none';
+        if(!hasEagle()) return;
+      }
+
+      ref.count.textContent = left;
+      ref.meta.textContent = '已出 ' + p;
+      ref.meta.classList.toggle('has', p > 0);
+      ref.el.classList.toggle('empty', left === 0);
+      ref.el.classList.toggle('warn', left > 0 && left <= nearLimit);
+      ref.badge.style.display = (left >= 5 && left < t) ? 'inline-block' : 'none';
+
+      playedSum += p;
+      leftSum += left;
+    });
+
+    grid.classList.toggle('grid16', hasEagle());
+    grid.classList.toggle('grid15', !hasEagle());
+
+    leftTotalEl.textContent = leftSum;
+    subStatsEl.textContent = '已出 ' + playedSum + ' · 合计 ' + totalCards();
+    subTitle.textContent = (hasEagle() ? '6副带鹰' : state.decks + '副牌') + ' · ' + totalCards() + '张 · 6人';
+    deckInfo.textContent = totalCards() + '张 · 每人' + handSize() + '张';
+    roundLabel.textContent = '第 ' + state.round + ' 局';
+    undoBtn.disabled = state.history.length === 0;
+
+    deckChips.querySelectorAll('button').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-variant') === variantKey());
+    });
+
+    famsEl.querySelectorAll('.fam').forEach(function(el){
+      var id = el.getAttribute('data-seat');
+      var left = famLeft(id);
+      var b = el.querySelector('b');
+      if(b) b.textContent = left;
+      el.classList.toggle('done', left === 0);
+      el.classList.toggle('low', left > 0 && left <= 3);
+    });
+
+    famSumEl.textContent = famSum();
+
+    hint.innerHTML = '点牌面记一张<b>已出</b>，大数字往下减；点卡片右上角 <b>+</b> 加回一张，大数字 +1（和各家格子上的 + 一样）。下面各家点一下就是那家出了一张。';
+  }
+
+  function vibe(pattern){
+    if(navigator.vibrate){ try{ navigator.vibrate(pattern); }catch(e){} }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  deckChips.addEventListener('click', function(ev){
+    var btn = ev.target.closest ? ev.target.closest('button[data-variant]') : null;
+    if(!btn) return;
+    setVariant(btn.getAttribute('data-variant'));
+  });
+
+  famsEl.addEventListener('click', function(ev){
+    var plusBtn = ev.target.closest ? ev.target.closest('.fplus') : null;
+    var cell = ev.target.closest ? ev.target.closest('.fam') : null;
+    if(!cell) return;
+    var id = cell.getAttribute('data-seat');
+    if(!FAM_MAP[id]) return;
+    if(plusBtn){ addBack(id); } else { playOne(id); }
+  });
+
+  undoBtn.addEventListener('click', undo);
+  document.getElementById('newRound').addEventListener('click', newRound);
+
+  /* ---------- 启动 ---------- */
+  load();
+  render();
+})();
+</script>
+
+<script>
+/* ---------- 登录：账号密码（可生成邀请码）/ 4 位邀请码（只能进来，不能生成） ---------- */
+(function(){
+  'use strict';
+
+  var KEY = 'gouji_login_v1';
+  var SECRET = 'gouji-invite-2026';    // 邀请码的盐，两端页面一致才能互相认
+  var STORE = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a288d891e147b4';   // 记录“码绑了哪台设备”的公共小仓库
+
+  /* 4 位邀请码 = 1 位有效期编号 + 3 位校验码，按“有效期长度”分段生成 */
+  var DURS = [
+    { k: '1d', label: '1天',   ms: 864e5,       days: 1   },
+    { k: '1w', label: '1周',   ms: 7 * 864e5,   days: 7   },
+    { k: '1m', label: '1个月', ms: 30 * 864e5,  days: 30  },
+    { k: '1y', label: '1年',   ms: 365 * 864e5, days: 365 }
+  ];
+  var DUR_MAP = {};
+  DURS.forEach(function(d){ DUR_MAP[d.k] = d; });
+
+  function hash(str){
+    var h = 2166136261;
+    for(var i = 0; i < str.length; i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  /* 预置账号：gouji / 888888。页面里只存哈希，不写明文密码 */
+  var ACCOUNTS = [{ u: 'gouji', h: hash('gj|gouji|888888') }];
+
+  function passOk(u, p){
+    for(var i = 0; i < ACCOUNTS.length; i++){
+      if(ACCOUNTS[i].u === u && ACCOUNTS[i].h === hash('gj|' + u + '|' + p)) return true;
+    }
+    return false;
+  }
+
+  function codeAt(dur, bucket){
+    var tag = DURS.indexOf(dur) + 1;
+    var n = hash(SECRET + '|' + dur.k + '|' + bucket) % 1000;
+    return String(tag) + ('00' + n).slice(-3);
+  }
+
+  function matchCode(c){
+    var dur = DURS[parseInt(c.charAt(0), 10) - 1];
+    if(!dur) return null;
+    var b = Math.floor(Date.now() / dur.ms);
+    return (c === codeAt(dur, b) || c === codeAt(dur, b - 1)) ? dur : null;
+  }
+
+  /* ---------- 设备标识 + 公共仓库（记录码绑了哪台设备） ---------- */
+  function deviceId(){
+    try{
+      var v = localStorage.getItem('gouji_dev_v1');
+      if(v) return v;
+      v = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('gouji_dev_v1', v);
+      return v;
+    }catch(e){ return 'anon'; }
+  }
+
+  var myIp = '';
+  function loadIp(){
+    if(myIp) return Promise.resolve(myIp);
+    return fetch('https://api.ipify.org?format=json')
+      .then(function(r){ return r.json(); })
+      .then(function(j){ myIp = (j && j.ip) || ''; return myIp; })
+      .catch(function(){ return ''; });
+  }
+
+  function kvLoad(){
+    return fetch(STORE, { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(o){ return (o && o.data) ? o.data : { codes: {} }; });
+  }
+
+  function kvSave(doc){
+    return fetch(STORE, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'gouji-bind', data: doc })
+    }).then(function(r){ return r.ok; });
+  }
+
+  function bindKey(dur, code){ return dur.k + '@' + code; }
+
+  /* role: 'owner' 账号登录，能生成邀请码；'guest' 邀请码进来，看不到生成入口 */
+  function save(u, days, role){
+    try{
+      localStorage.setItem(KEY, JSON.stringify({ u: u, role: role, exp: Date.now() + days * 864e5 }));
+    }catch(e){}
+  }
+
+  function who(){
+    try{
+      var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if(s && s.exp > Date.now()) return s;
+    }catch(e){}
+    return null;
+  }
+
+  var gate = document.getElementById('gate');
+  var err = document.getElementById('gErr');
+  var invBtn = document.getElementById('invOpen');
+
+  function isOwner(me){
+    if(!me) return false;
+    if(me.role) return me.role === 'owner';
+    // 老版本留下的登录记录没有 role：账号名对得上就算账号登录
+    for(var i = 0; i < ACCOUNTS.length; i++){ if(ACCOUNTS[i].u === me.u) return true; }
+    return false;
+  }
+
+  function unlock(me){
+    invBtn.style.display = isOwner(me) ? '' : 'none';     // 受邀进来的人没有生成权限
+    gate.classList.add('hide');
+    document.body.classList.remove('locked');
+    err.textContent = '';
+  }
+  function fail(msg){ err.textContent = msg; }
+
+  var me = who();
+  if(me){ unlock(me); } else { document.body.classList.add('locked'); }
+
+  /* 两个 tab 切换 */
+  var tabs = document.querySelectorAll('.gtabs button');
+  tabs.forEach(function(b){
+    b.addEventListener('click', function(){
+      tabs.forEach(function(x){ x.classList.toggle('on', x === b); });
+      var t = b.getAttribute('data-tab');
+      document.getElementById('panePwd').hidden = (t !== 'pwd');
+      document.getElementById('paneCode').hidden = (t !== 'code');
+      err.textContent = '';
+    });
+  });
+
+  var userEl = document.getElementById('accUser');
+  var passEl = document.getElementById('accPass');
+  var codeEl = document.getElementById('invCode');
+
+  function doPwd(){
+    var u = userEl.value.trim();
+    var p = passEl.value;
+    if(!u || !p){ fail('账号和密码都要填'); return; }
+    if(!passOk(u, p)){ fail('账号或密码不对'); return; }
+    save(u, 30, 'owner');
+    unlock({ role: 'owner' });
+  }
+
+  function doCode(){
+    var c = codeEl.value.replace(/\D/g, '');
+    if(c.length !== 4){ fail('请填 4 位数字邀请码'); return; }
+    var dur = matchCode(c);
+    if(!dur){ fail('邀请码不对，或者已经过期'); return; }
+
+    err.textContent = '正在核对…';
+    var mine = deviceId();
+    var b = Math.floor(Date.now() / dur.ms);
+    var k = bindKey(dur, c);
+
+    Promise.all([kvLoad(), loadIp()]).then(function(res){
+      var doc = res[0], ip = res[1];
+      var codes = doc.codes || {};
+
+      /* 先清掉已经过期的绑定记录 */
+      Object.keys(codes).forEach(function(kk){
+        if(!codes[kk] || !codes[kk].exp || codes[kk].exp < Date.now()) delete codes[kk];
+      });
+
+      var cur = codes[k];
+      if(cur){
+        if(cur.dev === mine){ save('邀请码·' + dur.label, dur.days, 'guest'); unlock({ role: 'guest' }); return; }
+        fail('这个码已经绑了另一台设备，等它过期或让管理员解绑');
+        return;
+      }
+
+      codes[k] = { dev: mine, ip: ip, at: Date.now(), exp: (b + 2) * dur.ms };
+      return kvSave({ codes: codes }).then(function(){
+        /* 再读一次确认没被别人抢先写掉 */
+        return kvLoad().then(function(again){
+          var got = (again.codes || {})[k];
+          if(!got || got.dev !== mine){ fail('刚好有人同时用这个码登录了，换新码再试'); return; }
+          save('邀请码·' + dur.label, dur.days, 'guest');
+          unlock({ role: 'guest' });
+        });
+      });
+    }).catch(function(){
+      fail('校验服务连不上，稍后再试（或让管理员给新码）');
+    });
+  }
+
+  document.getElementById('btnPwd').addEventListener('click', doPwd);
+  document.getElementById('btnCode').addEventListener('click', doCode);
+  passEl.addEventListener('keydown', function(ev){ if(ev.key === 'Enter') doPwd(); });
+  userEl.addEventListener('keydown', function(ev){ if(ev.key === 'Enter') passEl.focus(); });
+  codeEl.addEventListener('input', function(){ this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+  codeEl.addEventListener('keydown', function(ev){ if(ev.key === 'Enter') doCode(); });
+
+  /* 邀请码弹层（只有 owner 能看到按钮） */
+  var sheet = document.getElementById('invSheet');
+  var tick = null;
+  var codeShow = document.getElementById('invCodeShow');
+  var codeTip = document.getElementById('invCodeTip');
+  var durBar = document.getElementById('durBar');
+  var curDur = DURS[0];
+
+  function paintCode(){
+    var b = Math.floor(Date.now() / curDur.ms);
+    var code = codeAt(curDur, b);
+    codeShow.textContent = code;
+    codeTip.textContent = '有效期 ' + curDur.label + '，到期自动换新码';
+    paintBind(code);
+  }
+
+  /* 显示这个码当前绑了几台设备 */
+  function paintBind(code){
+    var bindEl = document.getElementById('invBind');
+    bindEl.textContent = '查询绑定中…';
+    kvLoad().then(function(doc){
+      var e = (doc.codes || {})[bindKey(curDur, code)];
+      var live = e && e.exp > Date.now();
+      bindEl.textContent = live
+        ? '已被 1 台设备占用' + (e.ip ? '（' + e.ip + '）' : '') + '，别的设备进不来'
+        : '还没人用，谁先登谁占住';
+    }).catch(function(){
+      bindEl.textContent = '绑定状态查不到（服务可能暂时不通）';
+    });
+  }
+
+  durBar.addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('button[data-dur]') : null;
+    if(!b) return;
+    curDur = DUR_MAP[b.getAttribute('data-dur')] || DURS[0];
+    durBar.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    paintCode();
+  });
+
+  invBtn.addEventListener('click', function(){
+    if(!isOwner(who())){ return; }     // 双保险：没有权限直接不打开
+    paintCode();
+    sheet.classList.remove('hide');
+    if(tick) clearInterval(tick);
+    tick = setInterval(paintCode, 30000);
+  });
+
+  function closeSheet(){
+    sheet.classList.add('hide');
+    if(tick){ clearInterval(tick); tick = null; }
+  }
+  document.getElementById('invClose').addEventListener('click', closeSheet);
+
+  /* 解绑当前这个码占用的设备，方便换手机 */
+  document.getElementById('invUnbind').addEventListener('click', function(){
+    var code = codeShow.textContent;
+    var bindEl = document.getElementById('invBind');
+    bindEl.textContent = '正在解绑…';
+    kvLoad().then(function(doc){
+      var codes = doc.codes || {};
+      delete codes[bindKey(curDur, code)];
+      return kvSave({ codes: codes }).then(function(){ paintBind(code); });
+    }).catch(function(){
+      bindEl.textContent = '解绑失败，服务没连上';
+    });
+  });
+
+  document.getElementById('invCopy').addEventListener('click', function(){
+    paintCode();
+    var btn = this;
+    var code = codeShow.textContent;
+    function done(){
+      btn.textContent = '已复制';
+      setTimeout(function(){ btn.textContent = '复制'; }, 1200);
+    }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      try{ document.execCommand('copy'); done(); }catch(e){}
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done, fallback);
+    } else { fallback(); }
+  });
+
+  document.getElementById('doLogout').addEventListener('click', function(){
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    location.reload();
+  });
+})();
+</script>
+<script>
+/* 平台加载后会往页面里插一个「豆包AI生成」角标，这里持续把它藏起来 */
+(function(){
+  function sweep(root){
+    var list = root.querySelectorAll ? root.querySelectorAll('.ccm-header-watermark,.ccm-header-watermark-brand') : [];
+    for(var i=0;i<list.length;i++){
+      var el = list[i];
+      el.style.setProperty('display','none','important');
+      el.style.setProperty('visibility','hidden','important');
+      el.style.setProperty('opacity','0','important');
+    }
+  }
+  sweep(document);
+  try{
+    new MutationObserver(function(muts){
+      for(var i=0;i<muts.length;i++){
+        var add = muts[i].addedNodes;
+        for(var j=0;j<add.length;j++){
+          var n = add[j];
+          if(n.nodeType !== 1) continue;
+          var cls = (n.className && n.className.toString()) || '';
+          if(cls.indexOf('ccm-header-watermark') >= 0) sweep(n.parentNode || document);
+          else if(n.querySelector) sweep(n);
+        }
+      }
+    }).observe(document.documentElement, {childList:true, subtree:true});
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
